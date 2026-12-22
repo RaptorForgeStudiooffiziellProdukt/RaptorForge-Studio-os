@@ -978,9 +978,11 @@ function installiereRaptorForgeOS(options = {}) {
   // Hauptdatei von RaptorForge OS automatisch in den Bot-Ordner legen,
   // damit sie direkt im Server sichtbar ist und sofort verwendet wird.
   const osZielDatei = path.join(baseDir, 'raptorforge-os.js');
-  if (path.resolve(osZielDatei) !== path.resolve(__filename)) {
+  if (path.resolve(osZielDatei) !== path.resolve(__filename) && !fs.existsSync(osZielDatei)) {
     fs.copyFileSync(__filename, osZielDatei);
     console.log('🦖 RaptorForge OS Hauptdatei wurde automatisch hinzugefügt: raptorforge-os.js');
+  } else if (fs.existsSync(osZielDatei)) {
+    console.log('🦖 RaptorForge OS Hauptdatei ist schon da, sie wird nicht doppelt erstellt: raptorforge-os.js');
   }
   const relativerOsPfad = './' + path.relative(path.dirname(hauptdatei), osZielDatei).split(path.sep).join('/');
   const alterCode = fs.readFileSync(hauptdatei, 'utf8');
@@ -1366,7 +1368,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.5';
+const RAPTORFORGE_OS_VERSION = '2.8.6';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
