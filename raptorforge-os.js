@@ -1368,7 +1368,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.8';
+const RAPTORFORGE_OS_VERSION = '2.8.9';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1522,27 +1522,17 @@ let sessionSystemGesperrt = false;
 const SESSION_BEFEHLE = [
   {
     name: 'newsession',
-    description: 'Session erstellen, starten oder loeschen',
+    description: 'Neue Session starten',
     options: [
-      { name: 'aktion', description: 'Was soll gemacht werden?', type: 3, required: true,
-        choices: [
-          { name: 'erstellen', value: 'erstellen' },
-          { name: 'starten', value: 'starten' },
-          { name: 'loeschen', value: 'loeschen' },
-        ] },
       { name: 'name', description: 'Name der Session', type: 3, required: true },
-      { name: 'token', description: 'Bot-Token nur beim Erstellen, wird nur lokal gespeichert', type: 3, required: false },
+      { name: 'token', description: 'Bot-Token, wird nur lokal gespeichert', type: 3, required: true },
     ],
   },
-  { name: 'sessionliste', description: 'Liste aller Sessions mit aktuellem Status anzeigen' },
-  { name: 'sessionloeschen', description: 'Session loeschen, Bot geht sofort offline',
+  { name: 'session', description: 'Status der aktuellen Session anzeigen' },
+  { name: 'sessionloeschen', description: 'Session loeschen',
     options: [{ name: 'name', description: 'Name der Session', type: 3, required: true }] },
-  { name: 'sessionsperren', description: 'Session-System sperren oder entsperren',
-    options: [{ name: 'aktion', description: 'sperren oder entsperren', type: 3, required: true,
-      choices: [{ name: 'sperren', value: 'sperren' }, { name: 'entsperren', value: 'entsperren' }] }] },
-  { name: 'sessionabmelden', description: 'Session abmelden und Bot stoppen',
-    options: [{ name: 'name', description: 'Name der Session', type: 3, required: true }] },
-  { name: 'session', description: 'Aktuelle Session anzeigen' },
+  { name: 'sessionsperren', description: 'Session sperren' },
+  { name: 'sessionentsperren', description: 'Session entsperren' },
 ];
 
 async function handleSessionBefehl(interaction, options = {}) {
@@ -1555,25 +1545,22 @@ async function handleSessionBefehl(interaction, options = {}) {
     } catch {}
   };
   try {
-    if (interaction.commandName === 'sessionliste') {
-      const sessions = ladeSessions(baseDir).sessions || {};
-      const pids = leseJsonSicher(sessionPfade(baseDir).pids, {});
-      const namen = Object.keys(sessions);
-      const sperrStatus = sessionSystemGesperrt ? '🔒 Session-System: GESPERRT' : '🔓 Session-System: Entsperrt';
-      if (!namen.length) { await antwort(`🦖 Keine Sessions vorhanden.\n${sperrStatus}`); return true; }
-      const zeilen = namen.map((name) => {
-        let laeuft = name === process.env.RAPTORFORGE_SESSION;
-        if (!laeuft && pids[name]) { try { process.kill(pids[name], 0); laeuft = true; } catch {} }
-        return `${laeuft ? '🟢 Läuft' : '🔴 Gestoppt'} - ${name}`;
-      });
-      await antwort(`🦖 Sessions:\n${zeilen.join('\n')}\n${sperrStatus}`);
+    if (interaction.commandName === 'newsession') {
+      if (sessionSystemGesperrt && !SESSION_SPERRE_USER.includes(userId)) {
+        await antwort('🔒 Das Session-System ist gesperrt.');
+        return true;
+      }
+      const name = interaction.options.getString('name');
+      const token = interaction.options.getString('token');
+      erstelleSession(name, token, { baseDir });
+      starteSession(name, { baseDir });
+      await antwort(`🚀 Session "${name}" wurde gestartet.`);
       return true;
     }
-    if (interaction.commandName === 'sessionsperren') {
-      if (!SESSION_SPERRE_USER.includes(userId)) { await antwort('🔴 Das darfst du nicht. Nur die berechtigten User dürfen sperren.'); return true; }
-      sessionSystemGesperrt = interaction.options.getString('aktion') === 'sperren';
-      console.log(sessionSystemGesperrt ? '🔒 Deine Session wurde gesperrt.' : '🔓 Deine Session wurde entsperrt.');
-      await antwort(sessionSystemGesperrt ? '🔒 Session-System wurde gesperrt.' : '🔓 Session-System wurde entsperrt.');
+    if (interaction.commandName === 'session') {
+      const aktuelle = process.env.RAPTORFORGE_SESSION;
+      const sperrStatus = sessionSystemGesperrt ? '🔒 Session-System: GESPERRT' : '🔓 Session-System: Entsperrt';
+      await antwort(aktuelle ? `🦖 Aktuelle Session: 🟢 Läuft - ${aktuelle}\n${sperrStatus}` : `🦖 Aktuell läuft keine Session.\n${sperrStatus}`);
       return true;
     }
     if (interaction.commandName === 'sessionloeschen') {
@@ -1585,41 +1572,18 @@ async function handleSessionBefehl(interaction, options = {}) {
       setTimeout(() => { sessionManager({ baseDir }).catch(() => {}); }, 500);
       return true;
     }
-    if (interaction.commandName === 'sessionabmelden') {
-      const name = interaction.options.getString('name');
-      beendeSession(name, { baseDir });
-      console.log(`👋 Session "${name}" wurde abgemeldet. Bot ist offline.`);
-      await antwort(`👋 Session "${name}" wurde abgemeldet. Bot ist offline.`);
+    if (interaction.commandName === 'sessionsperren') {
+      if (!SESSION_SPERRE_USER.includes(userId)) { await antwort('🔴 Das darfst du nicht. Nur die berechtigten User dürfen sperren.'); return true; }
+      sessionSystemGesperrt = true;
+      console.log('🔒 Deine Session wurde gesperrt.');
+      await antwort('🔒 Session wurde gesperrt.');
       return true;
     }
-    if (interaction.commandName === 'session') {
-      const aktuelle = process.env.RAPTORFORGE_SESSION;
-      const sperrStatus = sessionSystemGesperrt ? '🔒 Session-System: GESPERRT' : '🔓 Session-System: Entsperrt';
-      await antwort(aktuelle ? `🦖 Aktuelle Session: 🟢 Läuft - ${aktuelle}\n${sperrStatus}` : `🦖 Aktuell läuft keine Session.\n${sperrStatus}`);
-      return true;
-    }
-    if (interaction.commandName === 'newsession') {
-      if (sessionSystemGesperrt && !SESSION_SPERRE_USER.includes(userId)) {
-        await antwort('🔒 Das Session-System ist gesperrt.');
-        return true;
-      }
-      const aktion = interaction.options.getString('aktion');
-      const name = interaction.options.getString('name');
-      if (aktion === 'erstellen') {
-        const token = interaction.options.getString('token');
-        if (!token) { await antwort('❌ Beim Erstellen musst du den Bot-Token angeben. Er wird nur lokal gespeichert.'); return true; }
-        erstelleSession(name, token, { baseDir });
-        await antwort(`✅ Session "${name}" wurde erstellt. Starte sie mit /newsession aktion:starten name:${name}`);
-      } else if (aktion === 'starten') {
-        starteSession(name, { baseDir });
-        await antwort(`🚀 Session "${name}" wurde gestartet. Der Bot startet sofort mit RaptorForge Studio OS.`);
-      } else if (aktion === 'loeschen') {
-        beendeSession(name, { baseDir });
-        loescheSession(name, { baseDir });
-        console.log(`🗑️ Session "${name}" wurde gelöscht. Bot geht sofort offline. Session Manager startet wieder, bitte neu erstellen.`);
-        await antwort(`🗑️ Session "${name}" wurde gelöscht. Bot geht sofort offline, Session Manager startet wieder. Bitte neu erstellen.`);
-        setTimeout(() => { sessionManager({ baseDir }).catch(() => {}); }, 500);
-      }
+    if (interaction.commandName === 'sessionentsperren') {
+      if (!SESSION_SPERRE_USER.includes(userId)) { await antwort('🔴 Das darfst du nicht. Nur die berechtigten User dürfen entsperren.'); return true; }
+      sessionSystemGesperrt = false;
+      console.log('🔓 Deine Session wurde entsperrt.');
+      await antwort('🔓 Session wurde entsperrt.');
       return true;
     }
   } catch (e) {
@@ -1665,7 +1629,7 @@ function installiereSessionBefehle(options = {}) {
           } catch (e) { console.error('Session-Befehle konnten nicht registriert werden:', e.message); }
         });
         this.on('interactionCreate', async (interaction) => {
-          if (interaction.isChatInputCommand?.() && ['newsession', 'session', 'sessionliste', 'sessionloeschen', 'sessionsperren', 'sessionabmelden'].includes(interaction.commandName)) {
+          if (interaction.isChatInputCommand?.() && ['newsession', 'session', 'sessionloeschen', 'sessionsperren', 'sessionentsperren'].includes(interaction.commandName)) {
             await handleSessionBefehl(interaction, options);
           }
         });
