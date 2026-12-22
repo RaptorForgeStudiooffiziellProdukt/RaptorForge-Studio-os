@@ -653,7 +653,7 @@ function startDateiWaechter(options = {}) {
   const getClient = options.getClient || (() => globalThis.__raptorClient);
   const backupDir = path.join(rootDir, '.datei-waechter', 'backup');
   const manifestPath = path.join(rootDir, '.datei-waechter', 'manifest.json');
-  const ignoredDirs = new Set(['node_modules', '.git', '.datei-waechter']);
+  const ignoredDirs = new Set(['node_modules', '.git', '.datei-waechter', '.raptorforge-sessions']);
   const rejectedHashes = new Map();
   const pendingCodeHashes = new Map();
   let manifest = {};
@@ -810,13 +810,13 @@ function startDateiWaechter(options = {}) {
     manifest = {};
   }
 
+  // Nur beim Serverstart pruefen: fehlende Dateien wieder hinzufuegen,
+  // aktualisierte Dateien lassen und uebernehmen. Ist der Bot offline
+  // oder laeuft er schon, bleibt der Datei-Waechter still und erstellt
+  // nichts neu.
   checkFiles(true);
   saveManifest();
-  setInterval(() => {
-    try { checkFiles(false); } catch (error) {
-      console.error('🛡️ Datei-Wächter: Prüfung fehlgeschlagen:', error.message);
-    }
-  }, 1000);
+  console.log('🛡️ Datei-Wächter: Startprüfung fertig. Fehlende Dateien wurden geprüft, aktualisierte Dateien wurden gelassen.');
   return true;
 }
 
@@ -1334,7 +1334,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.6';
+const RAPTORFORGE_OS_VERSION = '2.7.7';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
