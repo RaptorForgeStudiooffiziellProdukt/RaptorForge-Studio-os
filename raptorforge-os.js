@@ -421,6 +421,28 @@ function startKonsolenSessionManager(options = {}) {
     else namen.forEach((n, i) => console.log(`${i + 1}. ${n}`));
     return namen;
   };
+
+  let logTimer = null;
+  const zeigeSessionLog = (name) => {
+    if (logTimer) clearInterval(logTimer);
+    const logDatei = path.join(baseDir, SESSION_ORDNER, `${name}.log`);
+    let position = 0;
+    logTimer = setInterval(() => {
+      try {
+        const groesse = fs.statSync(logDatei).size;
+        if (groesse < position) position = 0;
+        if (groesse > position) {
+          const fd = fs.openSync(logDatei, 'r');
+          const pufferLog = Buffer.alloc(groesse - position);
+          fs.readSync(fd, pufferLog, 0, pufferLog.length, position);
+          fs.closeSync(fd);
+          position = groesse;
+          process.stdout.write(pufferLog.toString('utf8'));
+        }
+      } catch {}
+    }, 500);
+    if (logTimer.unref) logTimer.unref();
+  };
   try { process.stdin.resume(); process.stdin.setEncoding('utf8'); } catch {}
   process.stdin.on('data', (chunk) => {
     puffer += chunk;
@@ -456,7 +478,12 @@ function startKonsolenSessionManager(options = {}) {
         }
         const namen = liste();
         const ziel = namen[Number(zeile) - 1] || zeile;
-        if (modus === 'starten') { starteSession(ziel, { baseDir }); console.log(`✅ Session "${ziel}" gestartet.`); }
+        if (modus === 'starten') {
+          starteSession(ziel, { baseDir });
+          console.log(`✅ Session "${ziel}" gestartet. Log nur von dieser Session:`);
+          console.log('============================================================');
+          zeigeSessionLog(ziel);
+        }
         if (modus === 'beenden') { beendeSession(ziel, { baseDir }); console.log(`✅ Session "${ziel}" beendet.`); }
         if (modus === 'loeschen') { loescheSession(ziel, { baseDir }); console.log(`✅ Session "${ziel}" geloescht.`); }
         modus = null;
@@ -1176,7 +1203,7 @@ function starteSession(sessionName, options = {}) {
       try { process.kill(pids[name], 0); console.log(`ℹ️ Session ${name} läuft schon.`); continue; } catch {}
     }
     fs.mkdirSync(pfade.ordner, { recursive: true });
-    const log = fs.openSync(path.join(pfade.ordner, `${name}.log`), 'a');
+    const log = fs.openSync(path.join(pfade.ordner, `${name}.log`), 'w');
     const { spawn } = require('child_process');
     const child = spawn(process.execPath, [path.join(baseDir, session.hauptdatei)], {
       cwd: baseDir,
@@ -1273,7 +1300,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.2';
+const RAPTORFORGE_OS_VERSION = '2.7.3';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
