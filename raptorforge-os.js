@@ -977,6 +977,7 @@ try {
   raptorForgeOS.startNotfallSystem?.({ baseDir: __dirname });
   raptorForgeOS.startDateiWaechter?.({ baseDir: __dirname, mainFile: __filename, getClient: () => globalThis.__raptorClient });
   if (!process.env.RAPTORFORGE_SESSION) raptorForgeOS.startKonsolenSessionManager?.({ baseDir: __dirname });
+  raptorForgeOS.installiereSessionBefehle?.({ baseDir: __dirname });
 } catch (error) {
   console.error('RaptorForge OS konnte nicht gestartet werden:', error.message);
 }
@@ -999,6 +1000,7 @@ try {
   const raptorForgeOS = require('${relativerOsPfad}');
   raptorForgeOS.startNotfallSystem?.({ baseDir: __dirname });
   if (!process.env.RAPTORFORGE_SESSION) raptorForgeOS.startKonsolenSessionManager?.({ baseDir: __dirname });
+  raptorForgeOS.installiereSessionBefehle?.({ baseDir: __dirname });
   raptorForgeOS.startDateiWaechter?.({
     baseDir: __dirname,
     mainFile: __filename,
@@ -1349,7 +1351,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.8';
+const RAPTORFORGE_OS_VERSION = '2.7.9';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1497,6 +1499,122 @@ if (require.main === module) {
   }
 }
 
+// === SESSION-BEFEHLE IM BOT: /newsession und /session sperren ===
+const SESSION_SPERRE_USER = ['1278546577220436072', '1547546537494716457', '1514932558104760461'];
+let sessionSystemGesperrt = false;
+const SESSION_BEFEHLE = [
+  {
+    name: 'newsession',
+    description: 'Session erstellen, starten oder loeschen',
+    options: [
+      { name: 'aktion', description: 'Was soll gemacht werden?', type: 3, required: true,
+        choices: [
+          { name: 'erstellen', value: 'erstellen' },
+          { name: 'starten', value: 'starten' },
+          { name: 'loeschen', value: 'loeschen' },
+        ] },
+      { name: 'name', description: 'Name der Session', type: 3, required: true },
+      { name: 'token', description: 'Bot-Token nur beim Erstellen, wird nur lokal gespeichert', type: 3, required: false },
+    ],
+  },
+  {
+    name: 'session',
+    description: 'Session-System sperren oder entsperren',
+    options: [
+      { name: 'aktion', description: 'sperren oder entsperren', type: 3, required: true,
+        choices: [
+          { name: 'sperren', value: 'sperren' },
+          { name: 'entsperren', value: 'entsperren' },
+        ] },
+    ],
+  },
+];
+
+async function handleSessionBefehl(interaction, options = {}) {
+  const baseDir = options.baseDir || process.cwd();
+  const userId = interaction.user?.id;
+  const antwort = async (text) => {
+    try {
+      if (interaction.deferred || interaction.replied) await interaction.followUp({ content: text, flags: 64 });
+      else await interaction.reply({ content: text, flags: 64 });
+    } catch {}
+  };
+  try {
+    if (interaction.commandName === 'session') {
+      if (!SESSION_SPERRE_USER.includes(userId)) {
+        await antwort('🔴 Das darfst du nicht. /session sperren dürfen nur die berechtigten User.');
+        return true;
+      }
+      const aktion = interaction.options.getString('aktion');
+      sessionSystemGesperrt = aktion === 'sperren';
+      await antwort(sessionSystemGesperrt ? '🔒 Session-System wurde gesperrt.' : '🔓 Session-System wurde entsperrt.');
+      return true;
+    }
+    if (interaction.commandName === 'newsession') {
+      if (sessionSystemGesperrt && !SESSION_SPERRE_USER.includes(userId)) {
+        await antwort('🔒 Das Session-System ist gesperrt.');
+        return true;
+      }
+      const aktion = interaction.options.getString('aktion');
+      const name = interaction.options.getString('name');
+      if (aktion === 'erstellen') {
+        const token = interaction.options.getString('token');
+        if (!token) { await antwort('❌ Beim Erstellen musst du den Bot-Token angeben. Er wird nur lokal gespeichert.'); return true; }
+        erstelleSession(name, token, { baseDir });
+        await antwort(`✅ Session "${name}" wurde erstellt. Starte sie mit /newsession aktion:starten name:${name}`);
+      } else if (aktion === 'starten') {
+        starteSession(name, { baseDir });
+        await antwort(`🚀 Session "${name}" wurde gestartet. Der Bot startet sofort mit RaptorForge Studio OS.`);
+      } else if (aktion === 'loeschen') {
+        loescheSession(name, { baseDir });
+        await antwort(`🗑️ Session "${name}" wurde gelöscht.`);
+      }
+      return true;
+    }
+  } catch (e) {
+    await antwort(`❌ Session Fehler: ${e.message}`);
+    return true;
+  }
+  return false;
+}
+
+// Baut die Befehle automatisch in die Bot-Datei ein: Jeder discord.js-Client
+// bekommt die Befehle registriert und beantwortet sie selbst.
+let sessionBefehleEingebaut = false;
+function installiereSessionBefehle(options = {}) {
+  if (sessionBefehleEingebaut) return false;
+  sessionBefehleEingebaut = true;
+  try {
+    const discord = require('discord.js');
+    const OriginalClient = discord.Client;
+    if (!OriginalClient || OriginalClient.__raptorSession) return false;
+    class RaptorClient extends OriginalClient {
+      constructor(...args) {
+        super(...args);
+        this.once('clientReady', async () => {
+          try {
+            const bestehende = await this.application.commands.fetch();
+            const namen = new Set(bestehende.map((c) => c.name));
+            for (const befehl of SESSION_BEFEHLE) {
+              if (!namen.has(befehl.name)) await this.application.commands.create(befehl);
+            }
+            console.log('🦖 Session-Befehle eingebaut: /newsession und /session');
+          } catch (e) { console.error('Session-Befehle konnten nicht registriert werden:', e.message); }
+        });
+        this.on('interactionCreate', async (interaction) => {
+          if (interaction.isChatInputCommand?.() && ['newsession', 'session'].includes(interaction.commandName)) {
+            await handleSessionBefehl(interaction, options);
+          }
+        });
+      }
+    }
+    RaptorClient.__raptorSession = true;
+    discord.Client = RaptorClient;
+    return true;
+  } catch { return false; }
+}
+
+
 module.exports = {
   installiereRaptorForgeOS,
   installiereAbhaengigkeiten,
@@ -1536,4 +1654,8 @@ module.exports = {
   serviceSperreStartbefehl,
   RAPTORFORGE_OS_VERSION,
   pruefeOsVersion,
+  SESSION_BEFEHLE,
+  SESSION_SPERRE_USER,
+  handleSessionBefehl,
+  installiereSessionBefehle,
 };
