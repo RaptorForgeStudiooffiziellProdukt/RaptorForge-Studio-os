@@ -1351,7 +1351,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.0';
+const RAPTORFORGE_OS_VERSION = '2.8.1';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1547,13 +1547,14 @@ async function handleSessionBefehl(interaction, options = {}) {
         const sessions = ladeSessions(baseDir).sessions || {};
         const pids = leseJsonSicher(sessionPfade(baseDir).pids, {});
         const namen = Object.keys(sessions);
-        if (!namen.length) { await antwort('🦖 Keine Sessions vorhanden.'); return true; }
+        const sperrStatus = sessionSystemGesperrt ? '🔒 Session-System: GESPERRT' : '🔓 Session-System: Entsperrt';
+        if (!namen.length) { await antwort(`🦖 Keine Sessions vorhanden.\n${sperrStatus}`); return true; }
         const zeilen = namen.map((name) => {
           let laeuft = false;
           if (pids[name]) { try { process.kill(pids[name], 0); laeuft = true; } catch {} }
           return `${laeuft ? '🟢 Läuft' : '🔴 Gestoppt'} - ${name}`;
         });
-        await antwort(`🦖 Sessions:\n${zeilen.join('\n')}`);
+        await antwort(`🦖 Sessions:\n${zeilen.join('\n')}\n${sperrStatus}`);
         return true;
       }
       if (!SESSION_SPERRE_USER.includes(userId)) {
@@ -1562,6 +1563,7 @@ async function handleSessionBefehl(interaction, options = {}) {
       }
       const aktion = interaction.options.getString('aktion');
       sessionSystemGesperrt = aktion === 'sperren';
+      console.log(sessionSystemGesperrt ? '🔒 Deine Session wurde gesperrt.' : '🔓 Deine Session wurde entsperrt.');
       await antwort(sessionSystemGesperrt ? '🔒 Session-System wurde gesperrt.' : '🔓 Session-System wurde entsperrt.');
       return true;
     }
@@ -1581,8 +1583,11 @@ async function handleSessionBefehl(interaction, options = {}) {
         starteSession(name, { baseDir });
         await antwort(`🚀 Session "${name}" wurde gestartet. Der Bot startet sofort mit RaptorForge Studio OS.`);
       } else if (aktion === 'loeschen') {
+        beendeSession(name, { baseDir });
         loescheSession(name, { baseDir });
-        await antwort(`🗑️ Session "${name}" wurde gelöscht.`);
+        console.log(`🗑️ Session "${name}" wurde gelöscht. Bot geht sofort offline. Session Manager startet wieder, bitte neu erstellen.`);
+        await antwort(`🗑️ Session "${name}" wurde gelöscht. Bot geht sofort offline, Session Manager startet wieder. Bitte neu erstellen.`);
+        setTimeout(() => { sessionManager({ baseDir }).catch(() => {}); }, 500);
       }
       return true;
     }
