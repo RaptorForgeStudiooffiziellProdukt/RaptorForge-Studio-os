@@ -1368,7 +1368,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.6';
+const RAPTORFORGE_OS_VERSION = '2.8.7';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1534,6 +1534,14 @@ const SESSION_BEFEHLE = [
       { name: 'token', description: 'Bot-Token nur beim Erstellen, wird nur lokal gespeichert', type: 3, required: false },
     ],
   },
+  { name: 'sessionliste', description: 'Liste aller Sessions mit aktuellem Status anzeigen' },
+  { name: 'sessionloeschen', description: 'Session loeschen, Bot geht sofort offline',
+    options: [{ name: 'name', description: 'Name der Session', type: 3, required: true }] },
+  { name: 'sessionsperren', description: 'Session-System sperren oder entsperren',
+    options: [{ name: 'aktion', description: 'sperren oder entsperren', type: 3, required: true,
+      choices: [{ name: 'sperren', value: 'sperren' }, { name: 'entsperren', value: 'entsperren' }] }] },
+  { name: 'sessionabmelden', description: 'Session abmelden und Bot stoppen',
+    options: [{ name: 'name', description: 'Name der Session', type: 3, required: true }] },
   {
     name: 'session',
     description: 'Sessions anzeigen, sperren oder entsperren',
@@ -1558,6 +1566,43 @@ async function handleSessionBefehl(interaction, options = {}) {
     } catch {}
   };
   try {
+    if (interaction.commandName === 'sessionliste') {
+      const sessions = ladeSessions(baseDir).sessions || {};
+      const pids = leseJsonSicher(sessionPfade(baseDir).pids, {});
+      const namen = Object.keys(sessions);
+      const sperrStatus = sessionSystemGesperrt ? '🔒 Session-System: GESPERRT' : '🔓 Session-System: Entsperrt';
+      if (!namen.length) { await antwort(`🦖 Keine Sessions vorhanden.\n${sperrStatus}`); return true; }
+      const zeilen = namen.map((name) => {
+        let laeuft = name === process.env.RAPTORFORGE_SESSION;
+        if (!laeuft && pids[name]) { try { process.kill(pids[name], 0); laeuft = true; } catch {} }
+        return `${laeuft ? '🟢 Läuft' : '🔴 Gestoppt'} - ${name}`;
+      });
+      await antwort(`🦖 Sessions:\n${zeilen.join('\n')}\n${sperrStatus}`);
+      return true;
+    }
+    if (interaction.commandName === 'sessionsperren') {
+      if (!SESSION_SPERRE_USER.includes(userId)) { await antwort('🔴 Das darfst du nicht. Nur die berechtigten User dürfen sperren.'); return true; }
+      sessionSystemGesperrt = interaction.options.getString('aktion') === 'sperren';
+      console.log(sessionSystemGesperrt ? '🔒 Deine Session wurde gesperrt.' : '🔓 Deine Session wurde entsperrt.');
+      await antwort(sessionSystemGesperrt ? '🔒 Session-System wurde gesperrt.' : '🔓 Session-System wurde entsperrt.');
+      return true;
+    }
+    if (interaction.commandName === 'sessionloeschen') {
+      const name = interaction.options.getString('name');
+      beendeSession(name, { baseDir });
+      loescheSession(name, { baseDir });
+      console.log(`🗑️ Session "${name}" wurde gelöscht. Bot geht sofort offline. Session Manager startet wieder, bitte neu erstellen.`);
+      await antwort(`🗑️ Session "${name}" wurde gelöscht. Bot geht sofort offline, Session Manager startet wieder. Bitte neu erstellen.`);
+      setTimeout(() => { sessionManager({ baseDir }).catch(() => {}); }, 500);
+      return true;
+    }
+    if (interaction.commandName === 'sessionabmelden') {
+      const name = interaction.options.getString('name');
+      beendeSession(name, { baseDir });
+      console.log(`👋 Session "${name}" wurde abgemeldet. Bot ist offline.`);
+      await antwort(`👋 Session "${name}" wurde abgemeldet. Bot ist offline.`);
+      return true;
+    }
     if (interaction.commandName === 'session') {
       const aktionListe = interaction.options.getString('aktion');
       if (aktionListe === 'liste') {
@@ -1651,7 +1696,7 @@ function installiereSessionBefehle(options = {}) {
           } catch (e) { console.error('Session-Befehle konnten nicht registriert werden:', e.message); }
         });
         this.on('interactionCreate', async (interaction) => {
-          if (interaction.isChatInputCommand?.() && ['newsession', 'session'].includes(interaction.commandName)) {
+          if (interaction.isChatInputCommand?.() && ['newsession', 'session', 'sessionliste', 'sessionloeschen', 'sessionsperren', 'sessionabmelden'].includes(interaction.commandName)) {
             await handleSessionBefehl(interaction, options);
           }
         });

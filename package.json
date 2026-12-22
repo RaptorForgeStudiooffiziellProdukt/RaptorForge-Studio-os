@@ -1,6 +1,6 @@
 {
   "name": "@raptorforgestudio/raptorforge-os",
-  "version": "2.8.6",
+  "version": "2.8.7",
   "description": "RaptorForge OS für Node-Bots: Session Manager für mehrere Bots, Feature-Auswahl, automatische Installation, Musik-Abhängigkeiten, Datei-Wächter, Notfallprogramm, Servicesperre und Service-Sperre ohne Betriebssystem.",
   "main": "raptorforge-os.js",
   "bin": {
