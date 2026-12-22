@@ -1351,7 +1351,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.9';
+const RAPTORFORGE_OS_VERSION = '2.8.0';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1519,10 +1519,11 @@ const SESSION_BEFEHLE = [
   },
   {
     name: 'session',
-    description: 'Session-System sperren oder entsperren',
+    description: 'Sessions anzeigen, sperren oder entsperren',
     options: [
-      { name: 'aktion', description: 'sperren oder entsperren', type: 3, required: true,
+      { name: 'aktion', description: 'liste, sperren oder entsperren', type: 3, required: true,
         choices: [
+          { name: 'liste', value: 'liste' },
           { name: 'sperren', value: 'sperren' },
           { name: 'entsperren', value: 'entsperren' },
         ] },
@@ -1541,6 +1542,20 @@ async function handleSessionBefehl(interaction, options = {}) {
   };
   try {
     if (interaction.commandName === 'session') {
+      const aktionListe = interaction.options.getString('aktion');
+      if (aktionListe === 'liste') {
+        const sessions = ladeSessions(baseDir).sessions || {};
+        const pids = leseJsonSicher(sessionPfade(baseDir).pids, {});
+        const namen = Object.keys(sessions);
+        if (!namen.length) { await antwort('🦖 Keine Sessions vorhanden.'); return true; }
+        const zeilen = namen.map((name) => {
+          let laeuft = false;
+          if (pids[name]) { try { process.kill(pids[name], 0); laeuft = true; } catch {} }
+          return `${laeuft ? '🟢 Läuft' : '🔴 Gestoppt'} - ${name}`;
+        });
+        await antwort(`🦖 Sessions:\n${zeilen.join('\n')}`);
+        return true;
+      }
       if (!SESSION_SPERRE_USER.includes(userId)) {
         await antwort('🔴 Das darfst du nicht. /session sperren dürfen nur die berechtigten User.');
         return true;
