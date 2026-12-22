@@ -493,6 +493,19 @@ function startKonsolenSessionManager(options = {}) {
       }
     }
   });
+  try {
+    const sessions = ladeSessions(baseDir).sessions || {};
+    const pids = leseJsonSicher(sessionPfade(baseDir).pids, {});
+    const namen = Object.keys(sessions);
+    console.log('🦖 Aktuelle Session-Liste beim Bot-Start:');
+    if (!namen.length) console.log('Keine Sessions vorhanden.');
+    for (const name of namen) {
+      let laeuft = name === process.env.RAPTORFORGE_SESSION;
+      if (!laeuft && pids[name]) { try { process.kill(pids[name], 0); laeuft = true; } catch {} }
+      console.log(`${laeuft ? '🟢 Läuft' : '🔴 Gestoppt'} - ${name}`);
+    }
+    console.log(sessionSystemGesperrt ? '🔒 Session-System: GESPERRT' : '🔓 Session-System: Entsperrt');
+  } catch {}
   console.log('🦖 Session Manager bereit: Tippe "session" in die Konsole.');
 }
 
@@ -1351,7 +1364,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.2';
+const RAPTORFORGE_OS_VERSION = '2.8.3';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
