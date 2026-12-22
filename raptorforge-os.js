@@ -983,6 +983,7 @@ try { process.loadEnvFile(); } catch {}
 try {
   const raptorForgeOS = require('${relativerOsPfad}');
   raptorForgeOS.startNotfallSystem?.({ baseDir: __dirname });
+  if (!process.env.RAPTORFORGE_SESSION) raptorForgeOS.startKonsolenSessionManager?.({ baseDir: __dirname });
   raptorForgeOS.startDateiWaechter?.({
     baseDir: __dirname,
     mainFile: __filename,
@@ -1264,6 +1265,32 @@ async function featureMenue(rl, sessionName, baseDir) {
     if (name) setzeFeature(sessionName, name, !features[name], { baseDir });
   }
 }
+
+// Zeigt live nur den Log dieser einen Session, damit Fehler sofort sichtbar sind.
+function zeigeSessionLogLive(name, baseDir = process.cwd()) {
+  return new Promise((resolve) => {
+    const logDatei = path.join(baseDir, SESSION_ORDNER, `${name}.log`);
+    let position = 0;
+    const timer = setInterval(() => {
+      try {
+        const groesse = fs.statSync(logDatei).size;
+        if (groesse < position) position = 0;
+        if (groesse > position) {
+          const fd = fs.openSync(logDatei, 'r');
+          const puffer = Buffer.alloc(groesse - position);
+          fs.readSync(fd, puffer, 0, puffer.length, position);
+          fs.closeSync(fd);
+          position = groesse;
+          process.stdout.write(puffer.toString('utf8'));
+        }
+      } catch {}
+    }, 500);
+    // Log bleibt offen, solange der Server laeuft. Server stoppen beendet die Anzeige.
+    process.once('SIGTERM', () => { clearInterval(timer); resolve(); });
+    process.once('SIGINT', () => { clearInterval(timer); resolve(); });
+  });
+}
+
 async function sessionManager(options = {}) {
   const baseDir = options.baseDir || process.cwd();
   const readline = require('readline');
@@ -1290,7 +1317,14 @@ async function sessionManager(options = {}) {
         await featureMenue(rl, session.name, baseDir);
       } else if (['2', '3', '4', '5'].includes(wahl)) {
         const name = (await frage(rl, 'Session-Name (oder alle): ')).trim();
-        if (wahl === '2') starteSession(name, { baseDir });
+        if (wahl === '2') {
+          const gestartet = starteSession(name, { baseDir });
+          for (const sessionName of gestartet) {
+            console.log(`✅ Session "${sessionName}" gestartet. Bot startet sofort mit RaptorForge Studio OS. Log nur von dieser Session:`);
+            console.log('============================================================');
+            await zeigeSessionLogLive(sessionName, baseDir);
+          }
+        }
         if (wahl === '3') beendeSession(name, { baseDir });
         if (wahl === '4') loescheSession(name, { baseDir });
         if (wahl === '5') await featureMenue(rl, name, baseDir);
@@ -1300,7 +1334,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.3';
+const RAPTORFORGE_OS_VERSION = '2.7.4';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
