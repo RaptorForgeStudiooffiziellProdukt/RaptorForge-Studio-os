@@ -970,9 +970,24 @@ function installiereRaptorForgeOS(options = {}) {
   const relativerOsPfad = './' + path.relative(path.dirname(hauptdatei), osZielDatei).split(path.sep).join('/');
   const alterCode = fs.readFileSync(hauptdatei, 'utf8');
 
+  const bootstrapNeu = `${OS_INSTALL_MARKER}
+try { process.loadEnvFile(); } catch {}
+try {
+  const raptorForgeOS = require('${relativerOsPfad}');
+  raptorForgeOS.startNotfallSystem?.({ baseDir: __dirname });
+  raptorForgeOS.startDateiWaechter?.({ baseDir: __dirname, mainFile: __filename, getClient: () => globalThis.__raptorClient });
+  if (!process.env.RAPTORFORGE_SESSION) raptorForgeOS.startKonsolenSessionManager?.({ baseDir: __dirname });
+} catch (error) {
+  console.error('RaptorForge OS konnte nicht gestartet werden:', error.message);
+}
+// === ENDE RAPTORFORGE OS ===
+
+`;
   if (alterCode.includes(OS_INSTALL_MARKER)) {
-    console.log(`✅ RaptorForge OS ist bereits in ${path.basename(hauptdatei)} eingebaut.`);
-    return { hauptdatei, geaendert: false };
+    const ohneAlt = alterCode.replace(new RegExp(OS_INSTALL_MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?// === ENDE RAPTORFORGE OS ===\\n*'), '');
+    fs.writeFileSync(hauptdatei, bootstrapNeu + ohneAlt, 'utf8');
+    console.log(`✅ RaptorForge OS wurde in ${path.basename(hauptdatei)} auf den neuesten Stand gebracht.`);
+    return { hauptdatei, geaendert: true };
   }
 
   const backupDatei = `${hauptdatei}.vor-raptorforge-os.bak`;
@@ -1334,7 +1349,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.7';
+const RAPTORFORGE_OS_VERSION = '2.7.8';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1469,6 +1484,7 @@ if (require.main === module) {
   } else try {
     installiereAlles({ baseDir: process.cwd() });
     if (!process.argv.includes('--nur-installieren')) {
+      if (process.env.RAPTORFORGE_SESSION) return;
       console.log('🦖 RaptorForge OS installiert. Session Manager startet automatisch.');
       sessionManager({ baseDir: process.cwd() }).catch((error) => {
         console.error('❌ Session Manager Fehler:', error.message);
