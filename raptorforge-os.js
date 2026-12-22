@@ -1334,7 +1334,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.4';
+const RAPTORFORGE_OS_VERSION = '2.7.5';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1428,12 +1428,36 @@ function serviceSperreStartbefehl(hauptdatei = '${JS_FILE:-index.js}') {
     + 'echo "Installation:"; echo "npm install @raptorforgestudio/raptorforge-os"; echo ""; '
     + 'echo "Status: GESPERRT"; echo "Fehlercode: RF-OS-404"; '
     + 'echo "============================================================"; exit 1; fi; '
-    + '/usr/local/bin/node /home/container/' + hauptdatei;
+    + '/usr/local/bin/node raptorforge-os.js start ' + hauptdatei;
+}
+
+
+// Normaler Start mit Betriebssystem: erkennt, ob eine Session gestartet wurde.
+async function starteMitBetriebssystem(hauptdateiArg) {
+  const baseDir = process.cwd();
+  const sessions = Object.keys(ladeSessions(baseDir).sessions || {});
+  if (sessions.length) {
+    console.log(`🦖 Session erkannt: ${sessions.join(', ')}`);
+    console.log('Bot startet sofort mit RaptorForge Studio OS. Log nur von dieser Session:');
+    console.log('============================================================');
+    const gestartet = starteSession('alle', { baseDir });
+    for (const name of gestartet) await zeigeSessionLogLive(name, baseDir);
+    return;
+  }
+  console.log('🦖 Keine Session gestartet. Normaler Start mit RaptorForge Studio OS.');
+  const hauptdatei = hauptdateiArg && hauptdateiArg !== 'index.js'
+    ? path.join(baseDir, hauptdateiArg)
+    : (findeHauptdatei(baseDir) || path.join(baseDir, 'index.js'));
+  const { spawn } = require('child_process');
+  const child = spawn(process.execPath, [hauptdatei], { cwd: baseDir, stdio: 'inherit', env: process.env });
+  child.on('exit', (code) => process.exit(code || 0));
 }
 
 if (require.main === module) {
   const sessionBefehl = process.argv[2];
-  if (['sperre', 'service-sperre', 'startbefehl'].includes(sessionBefehl)) {
+  if (sessionBefehl === 'start') {
+    starteMitBetriebssystem(process.argv[3]).catch((e) => { console.error('❌ Start Fehler:', e.message); process.exit(1); });
+  } else if (['sperre', 'service-sperre', 'startbefehl'].includes(sessionBefehl)) {
     console.log(serviceSperreStartbefehl(process.argv[3] || undefined));
   } else if (['session', 'sessions', 'session-manager'].includes(sessionBefehl)) {
     const aktion = process.argv[3];
