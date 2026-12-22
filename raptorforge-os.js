@@ -1196,7 +1196,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.0';
+const RAPTORFORGE_OS_VERSION = '2.7.1';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1280,6 +1280,7 @@ function serviceSperreStartbefehl(hauptdatei = '${JS_FILE:-index.js}') {
   // 2. Pruefen, ob raptorforge-os.js da ist
   // 3. Nur wenn sie nach der Installation fehlt: Sperre + Absturz
   return 'if [ -f /home/container/package.json ]; then /usr/local/bin/npm install; fi; '
+    + 'if [ -f node_modules/@raptorforgestudio/raptorforge-os/raptorforge-os.js ]; then /usr/local/bin/node node_modules/@raptorforgestudio/raptorforge-os/raptorforge-os.js --nur-installieren; fi; '
     + 'if [ ! -f raptorforge-os.js ] && [ ! -d node_modules/@raptorforgestudio/raptorforge-os ]; then '
     + 'echo ""; echo "============================================================"; '
     + 'echo " RAPTORFORGE STUDIO - SERVICE GESPERRT"; '
