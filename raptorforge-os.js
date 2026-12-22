@@ -1368,7 +1368,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.9';
+const RAPTORFORGE_OS_VERSION = '2.9.0';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1547,7 +1547,7 @@ async function handleSessionBefehl(interaction, options = {}) {
   try {
     if (interaction.commandName === 'newsession') {
       if (sessionSystemGesperrt && !SESSION_SPERRE_USER.includes(userId)) {
-        await antwort('🔒 Das Session-System ist gesperrt.');
+        await antwort('🔒 Das ganze System wurde vom Owner gesperrt. Für weitere Fragen kontaktieren Sie den Owner. Sie können uns natürlich auch auf unserer Telefonnummer erreichen: +43 670 4070606');
         return true;
       }
       const name = interaction.options.getString('name');
