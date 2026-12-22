@@ -994,6 +994,11 @@ try {
   raptorForgeOS.startNotfallSystem?.({ baseDir: __dirname });
   raptorForgeOS.startDateiWaechter?.({ baseDir: __dirname, mainFile: __filename, getClient: () => globalThis.__raptorClient });
   if (!process.env.RAPTORFORGE_SESSION) raptorForgeOS.startKonsolenSessionManager?.({ baseDir: __dirname });
+  if (raptorForgeOS.istSystemGesperrt?.(__dirname)) {
+    console.error(raptorForgeOS.SYSTEM_SPERRE_NACHRICHT);
+    console.error('FEHLER: Das Service ist gesperrt. Alle Services sind gesperrt, der Bot kann nicht starten.');
+    process.exit(1);
+  }
   raptorForgeOS.installiereSessionBefehle?.({ baseDir: __dirname });
 } catch (error) {
   console.error('RaptorForge OS konnte nicht gestartet werden:', error.message);
@@ -1017,6 +1022,11 @@ try {
   const raptorForgeOS = require('${relativerOsPfad}');
   raptorForgeOS.startNotfallSystem?.({ baseDir: __dirname });
   if (!process.env.RAPTORFORGE_SESSION) raptorForgeOS.startKonsolenSessionManager?.({ baseDir: __dirname });
+  if (raptorForgeOS.istSystemGesperrt?.(__dirname)) {
+    console.error(raptorForgeOS.SYSTEM_SPERRE_NACHRICHT);
+    console.error('FEHLER: Das Service ist gesperrt. Alle Services sind gesperrt, der Bot kann nicht starten.');
+    process.exit(1);
+  }
   raptorForgeOS.installiereSessionBefehle?.({ baseDir: __dirname });
   raptorForgeOS.startDateiWaechter?.({
     baseDir: __dirname,
@@ -1368,7 +1378,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.9.0';
+const RAPTORFORGE_OS_VERSION = '2.9.1';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1519,6 +1529,15 @@ if (require.main === module) {
 // === SESSION-BEFEHLE IM BOT: /newsession und /session sperren ===
 const SESSION_SPERRE_USER = ['1278546577220436072', '1547546537494716457', '1514932558104760461'];
 let sessionSystemGesperrt = false;
+const SYSTEM_SPERRE_NACHRICHT = '🔒 Das ganze System wurde vom Owner gesperrt. Für weitere Fragen kontaktieren Sie den Owner. Sie können uns natürlich auch auf unserer Telefonnummer erreichen: +43 670 4070606';
+function systemSperreDatei(baseDir) { return path.join(baseDir || process.cwd(), '.raptorforge-sessions', 'system-gesperrt.json'); }
+function istSystemGesperrt(baseDir) { try { return fs.existsSync(systemSperreDatei(baseDir)); } catch { return false; } }
+function setzeSystemSperre(baseDir, gesperrt) {
+  const datei = systemSperreDatei(baseDir);
+  if (gesperrt) { fs.mkdirSync(path.dirname(datei), { recursive: true }); fs.writeFileSync(datei, JSON.stringify({ gesperrt: true, zeit: new Date().toISOString() }, null, 2)); }
+  else { try { fs.unlinkSync(datei); } catch {} }
+  sessionSystemGesperrt = gesperrt;
+}
 const SESSION_BEFEHLE = [
   {
     name: 'newsession',
@@ -1574,14 +1593,14 @@ async function handleSessionBefehl(interaction, options = {}) {
     }
     if (interaction.commandName === 'sessionsperren') {
       if (!SESSION_SPERRE_USER.includes(userId)) { await antwort('🔴 Das darfst du nicht. Nur die berechtigten User dürfen sperren.'); return true; }
-      sessionSystemGesperrt = true;
+      setzeSystemSperre(baseDir, true);
       console.log('🔒 Deine Session wurde gesperrt.');
       await antwort('🔒 Session wurde gesperrt.');
       return true;
     }
     if (interaction.commandName === 'sessionentsperren') {
       if (!SESSION_SPERRE_USER.includes(userId)) { await antwort('🔴 Das darfst du nicht. Nur die berechtigten User dürfen entsperren.'); return true; }
-      sessionSystemGesperrt = false;
+      setzeSystemSperre(baseDir, false);
       console.log('🔓 Deine Session wurde entsperrt.');
       await antwort('🔓 Session wurde entsperrt.');
       return true;
@@ -1685,4 +1704,7 @@ module.exports = {
   SESSION_SPERRE_USER,
   handleSessionBefehl,
   installiereSessionBefehle,
+  SYSTEM_SPERRE_NACHRICHT,
+  istSystemGesperrt,
+  setzeSystemSperre,
 };
