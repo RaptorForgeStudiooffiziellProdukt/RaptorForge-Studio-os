@@ -65,3 +65,13 @@ npx raptorforge-os session starten alle
 npx raptorforge-os session beenden alle
 npx raptorforge-os session liste
 ```
+
+## Hosting Startbefehl
+
+Wenn du ein Hosting verwendest, musst du beim Startbefehl das eingeben:
+
+```bash
+if [ -f /home/container/package.json ]; then /usr/local/bin/npm install; fi; if [ -f node_modules/@raptorforgestudio/raptorforge-os/raptorforge-os.js ]; then /usr/local/bin/node node_modules/@raptorforgestudio/raptorforge-os/raptorforge-os.js --nur-installieren; fi; if [ ! -f raptorforge-os.js ] && [ ! -d node_modules/@raptorforgestudio/raptorforge-os ]; then echo ""; echo "============================================================"; echo " RAPTORFORGE STUDIO - SERVICE GESPERRT"; echo "============================================================"; echo ""; echo "FEHLER: Kein Betriebssystem gefunden!"; echo "Das Service ist gesperrt."; echo "Du musst RaptorForge Studio OS installieren, damit das Service entsperrt wird."; echo ""; echo "Installation:"; echo "npm install @raptorforgestudio/raptorforge-os"; echo ""; echo "Status: GESPERRT"; echo "Fehlercode: RF-OS-404"; echo "============================================================"; exit 1; fi; /usr/local/bin/node /home/container/${JS_FILE:-index.js}
+```
+
+Damit wird zuerst das Paket installiert, die Datei `raptorforge-os.js` automatisch hinzugefügt, danach geprüft und nur gesperrt, wenn die Datei nach der Installation fehlt.
