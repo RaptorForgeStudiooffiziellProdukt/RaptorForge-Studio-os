@@ -393,11 +393,88 @@ async function completeBotConnectionLog(
   console.log('');
 }
 
+// Session Manager in der Bot-Konsole (auch auf Hosting wie Wispbyte):
+// Einfach "session" in die Konsole tippen, dann erscheint das Menue.
+let konsolenSessionAktiv = false;
+function startKonsolenSessionManager(options = {}) {
+  if (konsolenSessionAktiv || !process.stdin || process.env.RAPTORFORGE_SESSION) return;
+  konsolenSessionAktiv = true;
+  const baseDir = options.baseDir || process.cwd();
+  let modus = null; // null | menu | name | token | starten | beenden | loeschen | features
+  let neuerName = '';
+  let puffer = '';
+  const menue = () => {
+    console.log('');
+    console.log('🦖 RaptorForge Studio OS - Session Manager');
+    console.log('1 = Session erstellen');
+    console.log('2 = Session starten');
+    console.log('3 = Session beenden');
+    console.log('4 = Session loeschen');
+    console.log('5 = Sessions anzeigen');
+    console.log('0 = Menue schliessen');
+    console.log('Tippe die Zahl in die Konsole und druecke Enter:');
+  };
+  const liste = () => Object.keys(ladeSessions(baseDir).sessions || {});
+  const zeigeListe = () => {
+    const namen = liste();
+    if (!namen.length) console.log('Keine Sessions vorhanden. Tippe "session" und dann 1 zum Erstellen.');
+    else namen.forEach((n, i) => console.log(`${i + 1}. ${n}`));
+    return namen;
+  };
+  try { process.stdin.resume(); process.stdin.setEncoding('utf8'); } catch {}
+  process.stdin.on('data', (chunk) => {
+    puffer += chunk;
+    let idx;
+    while ((idx = puffer.indexOf('\n')) >= 0) {
+      const zeile = puffer.slice(0, idx).trim();
+      puffer = puffer.slice(idx + 1);
+      try {
+        if (!modus) {
+          if (zeile.toLowerCase() === 'session') { modus = 'menu'; menue(); }
+          continue;
+        }
+        if (modus === 'menu') {
+          if (zeile === '0') { modus = null; console.log('Session Manager geschlossen. Tippe "session" zum Oeffnen.'); }
+          else if (zeile === '1') { modus = 'name'; console.log('Name fuer die neue Session eingeben:'); }
+          else if (zeile === '2') { modus = 'starten'; console.log('Welche Session starten? Zahl oder Name eingeben:'); zeigeListe(); }
+          else if (zeile === '3') { modus = 'beenden'; console.log('Welche Session beenden? Zahl oder Name eingeben:'); zeigeListe(); }
+          else if (zeile === '4') { modus = 'loeschen'; console.log('Welche Session loeschen? Zahl oder Name eingeben:'); zeigeListe(); }
+          else if (zeile === '5') { zeigeListe(); menue(); }
+          else menue();
+          continue;
+        }
+        if (modus === 'name') {
+          neuerName = zeile; modus = 'token';
+          console.log(`Bot-Token fuer Session "${neuerName}" eingeben (wird nur lokal gespeichert, nie teilen):`);
+          continue;
+        }
+        if (modus === 'token') {
+          const session = erstelleSession(neuerName, zeile, { baseDir });
+          console.log(`✅ Session "${session.name}" erstellt. Features: ${Object.entries(session.features).filter(([,a])=>a).map(([f])=>f).join(', ') || 'keine'}`);
+          console.log('Tippe "session" und dann 2, um sie zu starten.');
+          modus = null; continue;
+        }
+        const namen = liste();
+        const ziel = namen[Number(zeile) - 1] || zeile;
+        if (modus === 'starten') { starteSession(ziel, { baseDir }); console.log(`✅ Session "${ziel}" gestartet.`); }
+        if (modus === 'beenden') { beendeSession(ziel, { baseDir }); console.log(`✅ Session "${ziel}" beendet.`); }
+        if (modus === 'loeschen') { loescheSession(ziel, { baseDir }); console.log(`✅ Session "${ziel}" geloescht.`); }
+        modus = null;
+      } catch (e) {
+        console.log('❌ Session Manager Fehler:', e.message);
+        modus = null;
+      }
+    }
+  });
+  console.log('🦖 Session Manager bereit: Tippe "session" in die Konsole.');
+}
+
 async function bootRaptorForgeOS(options = {}) {
   const baseDir = options.baseDir || __dirname;
   pruefeOsVersion().catch(() => {});
   startDateiWaechter({ baseDir, mainFile: path.join(baseDir, 'Raptor.js') });
   startNotfallSystem({ baseDir });
+  startKonsolenSessionManager({ baseDir });
   const bootStartedAt = Date.now();
   const totalMem = os.totalmem();
   const freeMem = os.freemem();
@@ -1196,7 +1273,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.1';
+const RAPTORFORGE_OS_VERSION = '2.7.2';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1355,6 +1432,7 @@ module.exports = {
   istFeatureAktiv,
   serviceGuard,
   sessionManager,
+  startKonsolenSessionManager,
   ladeSessions,
   SERVICE_SPERRE_NACHRICHT,
   istBetriebssystemInstalliert,
