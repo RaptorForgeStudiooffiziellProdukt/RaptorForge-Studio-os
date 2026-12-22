@@ -1366,7 +1366,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.4';
+const RAPTORFORGE_OS_VERSION = '2.8.5';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1626,6 +1626,18 @@ function installiereSessionBefehle(options = {}) {
     class RaptorClient extends OriginalClient {
       constructor(...args) {
         super(...args);
+        // Session-Befehle duerfen nicht geloescht werden, auch wenn der Bot
+        // seine eigenen Befehle mit set() neu registriert.
+        const originalSet = this.application?.commands?.set?.bind(this.application.commands);
+        if (originalSet && !this.application.commands.__raptorSessionSet) {
+          this.application.commands.__raptorSessionSet = true;
+          this.application.commands.set = async (befehle, ...rest) => {
+            const liste = Array.isArray(befehle) ? [...befehle] : [];
+            const namen = new Set(liste.map((c) => c.name));
+            for (const befehl of SESSION_BEFEHLE) if (!namen.has(befehl.name)) liste.push(befehl);
+            return originalSet(liste, ...rest);
+          };
+        }
         this.once('clientReady', async () => {
           try {
             const bestehende = await this.application.commands.fetch();
@@ -1633,7 +1645,7 @@ function installiereSessionBefehle(options = {}) {
             for (const befehl of SESSION_BEFEHLE) {
               if (!namen.has(befehl.name)) await this.application.commands.create(befehl);
             }
-            console.log('🦖 Session-Befehle eingebaut: /newsession und /session');
+            console.log('🦖 Session-Befehle eingebaut: /newsession und /session mit aktuellem Status');
           } catch (e) { console.error('Session-Befehle konnten nicht registriert werden:', e.message); }
         });
         this.on('interactionCreate', async (interaction) => {
