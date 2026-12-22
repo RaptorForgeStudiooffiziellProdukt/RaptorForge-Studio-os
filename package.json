@@ -1,0 +1,35 @@
+{
+  "name": "@raptorforgestudio/raptorforge-os",
+  "version": "2.7.0",
+  "description": "RaptorForge OS für Node-Bots: Session Manager für mehrere Bots, Feature-Auswahl, automatische Installation, Musik-Abhängigkeiten, Datei-Wächter, Notfallprogramm, Servicesperre und Service-Sperre ohne Betriebssystem.",
+  "main": "raptorforge-os.js",
+  "bin": {
+    "raptorforge-os": "bin/raptorforge-os.js"
+  },
+  "files": [
+    "raptorforge-os.js",
+    "bin/raptorforge-os.js",
+    "scripts/postinstall.js",
+    "README.md"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/postinstall.js",
+    "test": "node --check raptorforge-os.js && node --check bin/raptorforge-os.js && node --check scripts/postinstall.js"
+  },
+  "keywords": [
+    "raptorforge",
+    "raptorforge-os",
+    "discord-bot",
+    "bot",
+    "betriebssystem",
+    "notfallprogramm"
+  ],
+  "author": "RaptorForge Studio",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
