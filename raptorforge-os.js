@@ -760,6 +760,8 @@ function startDateiWaechter(options = {}) {
     }
 
     for (const [rel, filePath] of currentFiles) {
+      // Datei ist da: nur ueberpruefen, nichts hinzufuegen, nichts ueberschreiben.
+      if (initial && manifest[rel]) continue;
       let hash;
       try { hash = hashFile(filePath); } catch { continue; }
       const known = manifest[rel];
@@ -1364,7 +1366,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.8.3';
+const RAPTORFORGE_OS_VERSION = '2.8.4';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
