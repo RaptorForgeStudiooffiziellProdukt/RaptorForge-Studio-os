@@ -1334,7 +1334,7 @@ async function sessionManager(options = {}) {
 }
 
 // === VERSIONS-PRUEFUNG: NEUESTE VERSION? ===
-const RAPTORFORGE_OS_VERSION = '2.7.5';
+const RAPTORFORGE_OS_VERSION = '2.7.6';
 const RAPTORFORGE_OS_PAKET = '@raptorforgestudio/raptorforge-os';
 
 function vergleicheVersionen(a, b) {
@@ -1444,13 +1444,8 @@ async function starteMitBetriebssystem(hauptdateiArg) {
     for (const name of gestartet) await zeigeSessionLogLive(name, baseDir);
     return;
   }
-  console.log('🦖 Keine Session gestartet. Normaler Start mit RaptorForge Studio OS.');
-  const hauptdatei = hauptdateiArg && hauptdateiArg !== 'index.js'
-    ? path.join(baseDir, hauptdateiArg)
-    : (findeHauptdatei(baseDir) || path.join(baseDir, 'index.js'));
-  const { spawn } = require('child_process');
-  const child = spawn(process.execPath, [hauptdatei], { cwd: baseDir, stdio: 'inherit', env: process.env });
-  child.on('exit', (code) => process.exit(code || 0));
+  console.log('🦖 Keine Session da. Session Manager startet automatisch.');
+  await sessionManager({ baseDir });
 }
 
 if (require.main === module) {
